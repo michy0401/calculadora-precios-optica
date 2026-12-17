@@ -1,0 +1,5 @@
+clave,valor,descripcion
+descuento_max_pct,15,"Descuento máximo en porcentaje sin autorización. Si el vendedor pasa de este valor, la calculadora muestra un aviso."
+moneda,USD,Código de moneda (USD para El Salvador).
+negocio,Óptica Nueva Imagen,Nombre que aparece en el texto de la cotización.
+precios_de_ejemplo,SI,"Escribe NO cuando cargues los precios reales. Con SI, la página muestra la etiqueta Precios de ejemplo."

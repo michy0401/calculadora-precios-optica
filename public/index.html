@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Calculadora de lentes</title>
-<meta name="claude:search" content="Calculadora de precios para vendedores de una óptica. Se elige el tipo de lente (visión sencilla, bifocal, progresivo), los tratamientos, se escribe el precio del aro y se aplica un descuento en porcentaje o en dólares. Muestra el desglose y el total, y permite copiar la cotización para WhatsApp. Diseño claro pensado para tablet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -39,7 +39,9 @@ body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font);font-v
 .wrap{max-width:1040px;margin:0 auto;padding:20px 16px 40px}
 header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:18px}
 h1{font-size:1.5rem;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tag{font-size:.8rem;font-weight:600;color:var(--warn);background:var(--warn-soft);padding:4px 10px;border-radius:999px}
+.user{font-size:.85rem;color:var(--muted)}
 .grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:860px){.grid{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.summary{position:sticky;top:16px}}
 .steps{display:flex;flex-direction:column;gap:16px}
@@ -58,7 +60,7 @@ h1{font-size:1.5rem;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
 .opt .row{display:flex;justify-content:space-between;gap:10px;font-weight:600}
 .opt .sub{font-size:.85rem;color:var(--muted)}
 .opt .price{white-space:nowrap}
-label.field{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
+label.field,.field{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
 .money{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);min-height:52px;padding:0 14px;max-width:260px}
 .money:focus-within{border-color:var(--accent);outline:3px solid var(--accent-soft)}
 .money span{color:var(--muted);font-weight:600;margin-right:6px}
@@ -82,7 +84,6 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
 .total{margin-top:14px;padding-top:14px;border-top:2px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .total span:first-child{font-weight:700}
 .total span:last-child{font-size:2rem;font-weight:700;line-height:1}
-.note{margin:6px 0 0;color:var(--muted);font-size:.8rem}
 .actions{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .btn{font:inherit;font-weight:600;min-height:48px;border-radius:12px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;display:grid;place-items:center;text-decoration:none;padding:0 14px}
 .btn.alt{background:transparent;color:var(--accent)}
@@ -90,15 +91,21 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
 .btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #copiado{min-height:1.2em;margin:0;font-size:.85rem;color:var(--muted)}
 #manual{display:none;width:100%;min-height:150px;font:inherit;font-size:.85rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.error{padding:18px;border-radius:14px;background:var(--warn-soft);color:var(--warn);font-weight:600}
 </style>
 
 <div class="wrap">
   <header class="top">
     <h1>Calculadora de lentes</h1>
-    <span class="tag">Precios de ejemplo</span>
+    <div class="chips">
+      <span class="tag" id="ejemplo" hidden>Precios de ejemplo</span>
+      <span class="user" id="usuario" hidden></span>
+    </div>
   </header>
 
-  <div class="grid">
+  <div id="error" class="error" hidden></div>
+
+  <div class="grid" id="app" hidden>
     <div class="steps">
       <section class="card" aria-labelledby="h-lente">
         <h2 id="h-lente"><span class="n">1</span>Tipo de lente</h2>
@@ -151,7 +158,6 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
       <h2>Resumen</h2>
       <ul class="lines" id="lineas"></ul>
       <div class="total"><span>Total</span><span id="total">$0.00</span></div>
-      <p class="note" id="ivanota"></p>
       <div class="actions">
         <button type="button" class="btn alt" id="copiar">Copiar cotización</button>
         <a class="btn alt" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
@@ -163,36 +169,36 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   </div>
 </div>
 
-<!-- CONFIG: aquí se editan los precios. Todos en dólares, por par de lentes.
-     "porLente" cambia el precio de un tratamiento según el lente. "solo" limita en qué lentes se ofrece. -->
-<script id="config" type="application/json">
-{
-  "moneda": "USD",
-  "descuentoMaxPct": 15,
-  "iva": { "incluido": true, "tasa": 0.13 },
-  "lentes": [
-    { "id": "vision_sencilla", "nombre": "Visión sencilla", "detalle": "Una sola distancia", "precio": 25 },
-    { "id": "bifocal", "nombre": "Bifocal", "detalle": "Lejos y cerca, con línea", "precio": 55 },
-    { "id": "progresivo", "nombre": "Progresivo", "detalle": "Lejos, intermedio y cerca", "precio": 120 },
-    { "id": "ocupacional", "nombre": "Ocupacional", "detalle": "Oficina y pantallas", "precio": 80 }
-  ],
-  "tratamientos": [
-    { "id": "antirreflejo", "nombre": "Antirreflejo", "precio": 20, "porLente": { "bifocal": 25, "progresivo": 35, "ocupacional": 25 } },
-    { "id": "luz_azul", "nombre": "Filtro de luz azul", "precio": 18, "porLente": { "progresivo": 25 } },
-    { "id": "fotocromatico", "nombre": "Fotocromático", "precio": 40, "porLente": { "progresivo": 60 } },
-    { "id": "antirayones", "nombre": "Endurecido anti-rayones", "precio": 10 },
-    { "id": "policarbonato", "nombre": "Policarbonato", "precio": 15 },
-    { "id": "alto_indice", "nombre": "Alto índice 1.67", "precio": 30, "solo": ["vision_sencilla", "progresivo"] },
-    { "id": "tinte", "nombre": "Tinte", "precio": 8, "solo": ["vision_sencilla", "bifocal"] }
-  ]
-}
-</script>
-
 <script>
-(function(){
-  var CFG = JSON.parse(document.getElementById('config').textContent);
+(async function(){
   var $ = function(id){ return document.getElementById(id); };
-  var fmt = new Intl.NumberFormat('en-US', { style:'currency', currency:CFG.moneda });
+
+  // Datos: data/precios.json (generado desde la hoja con scripts/build-precios.mjs).
+  var CFG;
+  try {
+    if (window.__PRECIOS__) CFG = window.__PRECIOS__;
+    else {
+      var resp = await fetch('data/precios.json', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      CFG = await resp.json();
+    }
+  } catch (err) {
+    $('error').hidden = false;
+    $('error').textContent = 'No se pudieron cargar los precios. Recarga la página. Si sigue igual, avisa al administrador.';
+    return;
+  }
+  $('app').hidden = false;
+  $('ejemplo').hidden = !CFG.ejemplo;
+
+  // Vendedor con sesión iniciada (lo informa el servidor; en pruebas locales puede no existir).
+  var vendedor = '';
+  try {
+    var ru = await fetch('api/yo', { cache: 'no-store' });
+    if (ru.ok) { var j = await ru.json(); vendedor = j.usuario || ''; }
+  } catch (e) {}
+  if (vendedor){ $('usuario').hidden = false; $('usuario').textContent = 'Sesión: ' + vendedor; }
+
+  var fmt = new Intl.NumberFormat('en-US', { style:'currency', currency:CFG.moneda || 'USD' });
   var money = function(c){ return fmt.format(c/100); };
   var cents = function(n){ return Math.round(n*100); };
   var num = function(s){ var n = parseFloat(String(s).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
@@ -203,8 +209,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   var lastText = '';
 
   var lenteSel = function(){ return CFG.lentes.find(function(l){ return l.id === S.lente; }); };
-  var disp = function(t, l){ return !t.solo || t.solo.indexOf(l.id) >= 0; };
-  var precioT = function(t, l){ return cents(t.porLente && t.porLente[l.id] != null ? t.porLente[l.id] : t.precio); };
+  var precioT = function(t, l){ var p = t.precios[l.id]; return p == null ? null : cents(p); };
 
   function renderLentes(){
     $('lentes').innerHTML = CFG.lentes.map(function(l){
@@ -217,10 +222,11 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   function renderTrats(){
     var l = lenteSel();
     $('trats').innerHTML = CFG.tratamientos.map(function(t){
-      var ok = l && disp(t, l);
+      var p = l ? precioT(t, l) : null;
+      var ok = p != null;
       var checked = ok && S.trat.indexOf(t.id) >= 0;
       return '<label class="opt"><input type="checkbox" value="'+esc(t.id)+'"'+(checked?' checked':'')+(ok?'':' disabled')+'>' +
-        '<span class="row"><span>'+esc(t.nombre)+'</span><span class="price">'+(ok?'+ '+money(precioT(t,l)):'')+'</span></span>' +
+        '<span class="row"><span>'+esc(t.nombre)+'</span><span class="price">'+(ok?'+ '+money(p):'')+'</span></span>' +
         '<span class="sub">'+(ok?'':'No disponible con este lente')+'</span></label>';
     }).join('');
   }
@@ -237,7 +243,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   function calc(){
     var l = lenteSel();
     var base = l ? cents(l.precio) : 0;
-    var tr = l ? CFG.tratamientos.filter(function(t){ return S.trat.indexOf(t.id) >= 0 && disp(t, l); })
+    var tr = l ? CFG.tratamientos.filter(function(t){ return S.trat.indexOf(t.id) >= 0 && precioT(t, l) != null; })
                 .map(function(t){ return { nombre:t.nombre, c:precioT(t, l) }; }) : [];
     var lenteC = tr.reduce(function(a, t){ return a + t.c; }, base);
     var aroC = cents(num(S.aro));
@@ -247,9 +253,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     var dC = S.tipo === 'pct' ? Math.round(baseDesc * Math.min(v, 100) / 100) : cents(v);
     dC = Math.min(dC, baseDesc);
     var pctReal = baseDesc > 0 ? dC / baseDesc * 100 : 0;
-    var neto = subtotal - dC;
-    var ivaC = CFG.iva.incluido ? 0 : Math.round(neto * CFG.iva.tasa);
-    return { l:l, base:base, tr:tr, lenteC:lenteC, aroC:aroC, subtotal:subtotal, dC:dC, pctReal:pctReal, ivaC:ivaC, total:neto + ivaC };
+    return { l:l, base:base, tr:tr, lenteC:lenteC, aroC:aroC, subtotal:subtotal, dC:dC, pctReal:pctReal, total:subtotal - dC };
   }
 
   function paint(){
@@ -264,29 +268,26 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
       var et = S.tipo === 'pct' ? 'Descuento ('+num(S.valor)+' %)' : 'Descuento';
       li.push([et, '− '+money(r.dC), 'off']);
     }
-    if (r.ivaC > 0) li.push(['IVA ('+Math.round(CFG.iva.tasa*100)+' %)', money(r.ivaC), '']);
     $('lineas').innerHTML = li.map(function(x){ return '<li class="'+x[2]+'"><span>'+esc(x[0])+'</span><span>'+x[1]+'</span></li>'; }).join('');
     $('total').textContent = money(r.total);
-    $('ivanota').textContent = CFG.iva.incluido ? 'Los precios ya incluyen IVA.' : 'El IVA se suma al final.';
 
+    var max = Number(CFG.descuentoMaxPct);
     var av = $('aviso');
-    if (r.pctReal > CFG.descuentoMaxPct + 0.0001){
+    if (isFinite(max) && r.pctReal > max + 0.0001){
       av.hidden = false;
-      av.textContent = 'Este descuento ('+r.pctReal.toFixed(1)+' %) supera el máximo de '+CFG.descuentoMaxPct+' %. Pide autorización al gerente.';
+      av.textContent = 'Este descuento ('+r.pctReal.toFixed(1)+' %) supera el máximo de '+max+' %. Pide autorización al gerente.';
     } else { av.hidden = true; }
 
-    var t = ['Cotización de lentes'];
+    var t = ['Cotización de lentes' + (CFG.negocio ? ' - ' + CFG.negocio : '')];
     if (r.l) t.push(r.l.nombre+': '+money(r.base));
     r.tr.forEach(function(x){ t.push('  + '+x.nombre+': '+money(x.c)); });
     t.push('Total lente: '+money(r.lenteC));
     if (r.aroC > 0) t.push('Aro: '+money(r.aroC));
     if (r.dC > 0) t.push('Descuento: − '+money(r.dC));
-    if (r.ivaC > 0) t.push('IVA: '+money(r.ivaC));
     t.push('TOTAL: '+money(r.total));
+    if (vendedor) t.push('Atendió: ' + vendedor);
     lastText = t.join('\n');
     $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(lastText);
-
-    if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(function(){ return { S:S }; });
   }
 
   document.addEventListener('change', function(e){
@@ -315,13 +316,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     S = fresh(); renderLentes(); renderTrats(); syncInputs(); $('copiado').textContent = ''; $('manual').style.display = 'none'; paint();
   });
 
-  function start(d){
-    if (d && d.S) S = Object.assign(fresh(), d.S);
-    if (!lenteSel()) S.lente = CFG.lentes[0].id;
-    renderLentes(); renderTrats(); syncInputs(); paint();
-  }
-  var hot = window.claude && window.claude.hot;
-  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+  renderLentes(); renderTrats(); syncInputs(); paint();
 })();
 </script>
 </body>

@@ -1,0 +1,100 @@
+{
+  "ejemplo": true,
+  "negocio": "Óptica Nueva Imagen",
+  "moneda": "USD",
+  "descuentoMaxPct": 15,
+  "lentes": [
+    {
+      "id": "vision_sencilla",
+      "nombre": "Visión sencilla",
+      "detalle": "Una sola distancia",
+      "precio": 25
+    },
+    {
+      "id": "bifocal",
+      "nombre": "Bifocal",
+      "detalle": "Lejos y cerca, con línea",
+      "precio": 55
+    },
+    {
+      "id": "progresivo",
+      "nombre": "Progresivo",
+      "detalle": "Lejos, intermedio y cerca",
+      "precio": 120
+    },
+    {
+      "id": "ocupacional",
+      "nombre": "Ocupacional",
+      "detalle": "Oficina y pantallas",
+      "precio": 80
+    }
+  ],
+  "tratamientos": [
+    {
+      "id": "antirreflejo",
+      "nombre": "Antirreflejo",
+      "precios": {
+        "vision_sencilla": 20,
+        "bifocal": 25,
+        "progresivo": 35,
+        "ocupacional": 25
+      }
+    },
+    {
+      "id": "luz_azul",
+      "nombre": "Filtro de luz azul",
+      "precios": {
+        "vision_sencilla": 18,
+        "bifocal": 18,
+        "progresivo": 25,
+        "ocupacional": 18
+      }
+    },
+    {
+      "id": "fotocromatico",
+      "nombre": "Fotocromático",
+      "precios": {
+        "vision_sencilla": 40,
+        "bifocal": 40,
+        "progresivo": 60,
+        "ocupacional": 40
+      }
+    },
+    {
+      "id": "antirayones",
+      "nombre": "Endurecido anti-rayones",
+      "precios": {
+        "vision_sencilla": 10,
+        "bifocal": 10,
+        "progresivo": 10,
+        "ocupacional": 10
+      }
+    },
+    {
+      "id": "policarbonato",
+      "nombre": "Policarbonato",
+      "precios": {
+        "vision_sencilla": 15,
+        "bifocal": 15,
+        "progresivo": 15,
+        "ocupacional": 15
+      }
+    },
+    {
+      "id": "alto_indice",
+      "nombre": "Alto índice 1.67",
+      "precios": {
+        "vision_sencilla": 30,
+        "progresivo": 30
+      }
+    },
+    {
+      "id": "tinte",
+      "nombre": "Tinte",
+      "precios": {
+        "vision_sencilla": 8,
+        "bifocal": 8
+      }
+    }
+  ]
+}

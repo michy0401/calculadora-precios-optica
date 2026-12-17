@@ -1,0 +1,5 @@
+id,nombre,detalle,precio,activo
+vision_sencilla,Visión sencilla,Una sola distancia,25,SI
+bifocal,Bifocal,"Lejos y cerca, con línea",55,SI
+progresivo,Progresivo,"Lejos, intermedio y cerca",120,SI
+ocupacional,Ocupacional,Oficina y pantallas,80,SI

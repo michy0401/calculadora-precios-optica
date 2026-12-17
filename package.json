@@ -1,0 +1,11 @@
+{
+  "name": "calculadora-precios-optica",
+  "private": true,
+  "type": "module",
+  "description": "Calculadora de precios de lentes para vendedores de una óptica",
+  "scripts": {
+    "precios": "node scripts/build-precios.mjs",
+    "test": "node --test",
+    "dev": "npx wrangler pages dev public"
+  }
+}
