@@ -51,9 +51,18 @@ test('Authorization mal formado responde 401', async () => {
 });
 
 test('sin el secreto USUARIOS el sitio queda cerrado', async () => {
-  for (const env of [{}, { USUARIOS: '' }, { USUARIOS: 'no-es-json' }, { USUARIOS: '{}' }, { USUARIOS: '[]' }, { USUARIOS: '{"x":""}' }]) {
+  for (const env of [{}, { USUARIOS: '' }, { USUARIOS: '   ' }]) {
     const res = await llamar({ Authorization: basic('x', '') }, env);
     assert.equal(res.status, 503, JSON.stringify(env));
+    assert.match(await res.text(), /Falta configurar/);
+  }
+});
+
+test('un secreto mal escrito también cierra el sitio, con un mensaje distinto', async () => {
+  for (const env of [{ USUARIOS: 'no-es-json' }, { USUARIOS: '{}' }, { USUARIOS: '[]' }, { USUARIOS: '{"x":""}' }, { USUARIOS: "{'a':'b'}" }]) {
+    const res = await llamar({ Authorization: basic('x', '') }, env);
+    assert.equal(res.status, 503, JSON.stringify(env));
+    assert.match(await res.text(), /no tiene el formato correcto/);
   }
 });
 

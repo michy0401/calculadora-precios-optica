@@ -41,10 +41,12 @@ function credenciales(request) {
   }
 }
 
-// Devuelve { estado: 'sin_config' | 'no' | 'ok', usuario? }
+// Devuelve { estado: 'sin_config' | 'mal_config' | 'no' | 'ok', usuario? }
 export async function autenticar(request, env) {
-  const usuarios = leerUsuarios(env.USUARIOS);
-  if (!usuarios) return { estado: 'sin_config' };
+  const crudo = typeof env.USUARIOS === 'string' ? env.USUARIOS.trim() : '';
+  if (!crudo) return { estado: 'sin_config' };
+  const usuarios = leerUsuarios(crudo);
+  if (!usuarios) return { estado: 'mal_config' };
   const cred = credenciales(request);
   if (!cred) return { estado: 'no' };
   let encontrado = null;
@@ -65,6 +67,9 @@ export default {
 
     if (a.estado === 'sin_config') {
       return new Response('Falta configurar el secreto USUARIOS en Cloudflare.', { status: 503, headers: TEXTO });
+    }
+    if (a.estado === 'mal_config') {
+      return new Response('El secreto USUARIOS existe, pero no tiene el formato correcto. Debe ser JSON, por ejemplo {"maria":"clave"}, con comillas dobles.', { status: 503, headers: TEXTO });
     }
     if (a.estado !== 'ok') {
       return new Response('Acceso restringido. Ingresa tu usuario y contraseña.', {
