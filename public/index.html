@@ -60,6 +60,22 @@ h1{font-size:1.5rem;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
 .opt .row{display:flex;justify-content:space-between;gap:10px;font-weight:600}
 .opt .sub{font-size:.85rem;color:var(--muted)}
 .opt .price{white-space:nowrap}
+.opt .sub.con-info{padding-right:34px}
+.opt-wrap{position:relative;display:flex}
+.opt-wrap .opt{flex:1;min-width:0}
+.info{position:absolute;right:10px;bottom:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font:700 .85rem/1 var(--font);font-style:italic;cursor:pointer;display:grid;place-items:center;padding:0}
+.info:hover,.opt-wrap.open .info{background:var(--accent);color:var(--accent-ink)}
+.info:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tip{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:.85rem;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.opt-wrap.open .tip{display:block}
+@media (hover:hover){.info:hover+.tip{display:block}}
+.info:focus-visible+.tip{display:block}
+.grp+.grp{margin-top:18px}
+.grp h3{margin:0 0 2px;font-size:.95rem}
+.grp-note{margin:0 0 10px;color:var(--muted);font-size:.85rem}
+.grp .opts{margin-top:8px}
+.vacio{margin:0;color:var(--muted)}
+.nota-sel{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:.85rem}
 label.field,.field{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
 .money{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);min-height:52px;padding:0 14px;max-width:260px}
 .money:focus-within{border-color:var(--accent);outline:3px solid var(--accent-soft)}
@@ -109,13 +125,13 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     <div class="steps">
       <section class="card" aria-labelledby="h-lente">
         <h2 id="h-lente"><span class="n">1</span>Tipo de lente</h2>
-        <p class="hint">Precio por par.</p>
-        <div class="opts" id="lentes" role="radiogroup" aria-labelledby="h-lente"></div>
+        <p class="hint">Elige uno. El botón <em>i</em> muestra las notas del precio.</p>
+        <div id="lentes" role="radiogroup" aria-labelledby="h-lente"></div>
       </section>
 
       <section class="card" aria-labelledby="h-trat">
         <h2 id="h-trat"><span class="n">2</span>Tratamientos</h2>
-        <p class="hint">Marca todos los que pida el cliente. El precio cambia según el lente.</p>
+        <p class="hint">Se suman al precio del lente elegido.</p>
         <div class="opts" id="trats"></div>
       </section>
 
@@ -158,6 +174,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
       <h2>Resumen</h2>
       <ul class="lines" id="lineas"></ul>
       <div class="total"><span>Total</span><span id="total">$0.00</span></div>
+      <p class="nota-sel" id="notasel" hidden></p>
       <div class="actions">
         <button type="button" class="btn alt" id="copiar">Copiar cotización</button>
         <a class="btn alt" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
@@ -209,25 +226,39 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   var lastText = '';
 
   var lenteSel = function(){ return CFG.lentes.find(function(l){ return l.id === S.lente; }); };
-  var precioT = function(t, l){ var p = t.precios[l.id]; return p == null ? null : cents(p); };
+  var aplica = function(t, l){ return t.aplicaA === '*' || t.aplicaA.indexOf(l.id) >= 0; };
+  var nombreLente = function(l){
+    var c = CFG.categorias.find(function(x){ return x.id === l.categoria; });
+    return (c ? c.nombre + ' · ' : '') + l.nombre;
+  };
+
+  // Una opción (lente o tratamiento). Si tiene nota, lleva un botón "i" que la muestra (toque, mouse o teclado).
+  function opcion(o){
+    var tid = 'tip-' + o.pref + '-' + o.value;
+    return '<div class="opt-wrap"><label class="opt"><input type="'+o.tipo+'" name="'+o.name+'" value="'+esc(o.value)+'"'+(o.checked?' checked':'')+'>' +
+      '<span class="row"><span>'+esc(o.nombre)+'</span><span class="price">'+o.precio+'</span></span>' +
+      '<span class="sub'+(o.nota?' con-info':'')+'">'+esc(o.detalle||'')+'</span></label>' +
+      (o.nota ? '<button type="button" class="info" aria-expanded="false" aria-controls="'+tid+'" aria-label="Ver nota: '+esc(o.nombre)+'">i</button>' +
+                '<span class="tip" role="tooltip" id="'+tid+'">'+esc(o.nota)+'</span>' : '') + '</div>';
+  }
 
   function renderLentes(){
-    $('lentes').innerHTML = CFG.lentes.map(function(l){
-      return '<label class="opt"><input type="radio" name="lente" value="'+esc(l.id)+'"'+(l.id===S.lente?' checked':'')+'>' +
-        '<span class="row"><span>'+esc(l.nombre)+'</span><span class="price">'+money(cents(l.precio))+'</span></span>' +
-        '<span class="sub">'+esc(l.detalle||'')+'</span></label>';
+    $('lentes').innerHTML = CFG.categorias.map(function(c){
+      var ls = CFG.lentes.filter(function(l){ return l.categoria === c.id; });
+      return '<div class="grp"><h3>'+esc(c.nombre)+'</h3>' + (c.nota ? '<p class="grp-note">'+esc(c.nota)+'</p>' : '') +
+        '<div class="opts">' + ls.map(function(l){
+          return opcion({ tipo:'radio', pref:'l', name:'lente', value:l.id, checked:l.id===S.lente, nombre:l.nombre, precio:money(cents(l.precio)), detalle:l.detalle, nota:l.nota });
+        }).join('') + '</div></div>';
     }).join('');
   }
 
   function renderTrats(){
     var l = lenteSel();
-    $('trats').innerHTML = CFG.tratamientos.map(function(t){
-      var p = l ? precioT(t, l) : null;
-      var ok = p != null;
-      var checked = ok && S.trat.indexOf(t.id) >= 0;
-      return '<label class="opt"><input type="checkbox" value="'+esc(t.id)+'"'+(checked?' checked':'')+(ok?'':' disabled')+'>' +
-        '<span class="row"><span>'+esc(t.nombre)+'</span><span class="price">'+(ok?'+ '+money(p):'')+'</span></span>' +
-        '<span class="sub">'+(ok?'':'No disponible con este lente')+'</span></label>';
+    var lista = l ? CFG.tratamientos.filter(function(t){ return aplica(t, l); }) : [];
+    S.trat = S.trat.filter(function(id){ return lista.some(function(t){ return t.id === id; }); });
+    if (!lista.length){ $('trats').innerHTML = '<p class="vacio">Este lente no lleva tratamientos adicionales.</p>'; return; }
+    $('trats').innerHTML = lista.map(function(t){
+      return opcion({ tipo:'checkbox', pref:'t', name:'trat', value:t.id, checked:S.trat.indexOf(t.id) >= 0, nombre:t.nombre, precio:'+ '+money(cents(t.precio)), detalle:'', nota:t.nota });
     }).join('');
   }
 
@@ -243,8 +274,8 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   function calc(){
     var l = lenteSel();
     var base = l ? cents(l.precio) : 0;
-    var tr = l ? CFG.tratamientos.filter(function(t){ return S.trat.indexOf(t.id) >= 0 && precioT(t, l) != null; })
-                .map(function(t){ return { nombre:t.nombre, c:precioT(t, l) }; }) : [];
+    var tr = l ? CFG.tratamientos.filter(function(t){ return S.trat.indexOf(t.id) >= 0 && aplica(t, l); })
+                .map(function(t){ return { nombre:t.nombre, c:cents(t.precio) }; }) : [];
     var lenteC = tr.reduce(function(a, t){ return a + t.c; }, base);
     var aroC = cents(num(S.aro));
     var subtotal = lenteC + aroC;
@@ -259,7 +290,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
   function paint(){
     var r = calc();
     var li = [];
-    if (r.l) li.push(['Lente '+r.l.nombre.toLowerCase(), money(r.base), '']);
+    if (r.l) li.push([nombreLente(r.l), money(r.base), '']);
     r.tr.forEach(function(t){ li.push(['+ '+t.nombre, money(t.c), '']); });
     li.push(['Total lente', money(r.lenteC), 'sub']);
     li.push(['Aro', money(r.aroC), '']);
@@ -270,6 +301,8 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     }
     $('lineas').innerHTML = li.map(function(x){ return '<li class="'+x[2]+'"><span>'+esc(x[0])+'</span><span>'+x[1]+'</span></li>'; }).join('');
     $('total').textContent = money(r.total);
+    var ns = $('notasel');
+    if (r.l && r.l.nota){ ns.hidden = false; ns.textContent = 'Nota del lente: ' + r.l.nota; } else { ns.hidden = true; }
 
     var max = Number(CFG.descuentoMaxPct);
     var av = $('aviso');
@@ -279,7 +312,7 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     } else { av.hidden = true; }
 
     var t = ['Cotización de lentes' + (CFG.negocio ? ' - ' + CFG.negocio : '')];
-    if (r.l) t.push(r.l.nombre+': '+money(r.base));
+    if (r.l) t.push(nombreLente(r.l)+': '+money(r.base));
     r.tr.forEach(function(x){ t.push('  + '+x.nombre+': '+money(x.c)); });
     t.push('Total lente: '+money(r.lenteC));
     if (r.aroC > 0) t.push('Aro: '+money(r.aroC));
@@ -300,6 +333,20 @@ select:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--acc
     else if (el.id === 'sobre'){ S.sobre = el.value; }
     paint();
   });
+  function cerrarNotas(salvo){
+    Array.prototype.forEach.call(document.querySelectorAll('.opt-wrap.open'), function(w){
+      if (w === salvo) return;
+      w.classList.remove('open');
+      var b = w.querySelector('.info'); if (b) b.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('.info') : null;
+    var w = b ? b.parentNode : null;
+    cerrarNotas(w);
+    if (w){ var abre = !w.classList.contains('open'); w.classList.toggle('open', abre); b.setAttribute('aria-expanded', String(abre)); }
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cerrarNotas(null); });
   $('aro').addEventListener('input', function(e){ S.aro = e.target.value; paint(); });
   $('valor').addEventListener('input', function(e){ S.valor = e.target.value; paint(); });
 

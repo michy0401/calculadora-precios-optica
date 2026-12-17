@@ -1,5 +1,13 @@
-id,nombre,detalle,precio,activo
-vision_sencilla,Visión sencilla,Una sola distancia,25,SI
-bifocal,Bifocal,"Lejos y cerca, con línea",55,SI
-progresivo,Progresivo,"Lejos, intermedio y cerca",120,SI
-ocupacional,Ocupacional,Oficina y pantallas,80,SI
+id,categoria,nombre,detalle,precio,nota,activo
+vs_blanco,vision_sencilla,Blanco,Hasta ±2 D,40,,SI
+vs_blanco_ar,vision_sencilla,Blanco con antirreflejo,Hasta ±2 D,80,,SI
+vs_foto_ar,vision_sencilla,Fotocromático con antirreflejo,Hasta ±2 D,125,,SI
+vs_antiblue,vision_sencilla,Antiblue,Hasta ±2 D,90,,SI
+vs_thin_lite,vision_sencilla,Thin & Lite blanco,Desde ±3 D,125,"Solo a este lente se le suma el antirreflejo por aparte, desde el paso Tratamientos.",SI
+vs_foto_antiblue,vision_sencilla,Fotocromático con antiblue,Hasta ±2 D,150,,SI
+bif_blanco_sin_cil,bifocal,Blanco sin cilindro,"Esfera y adición positivos, sin cilindro",75,Se puede dar un descuento de $20.,SI
+bif_blanco_cil,bifocal,Blanco con cilindro,"Esfera, cilindro y adición",75,,SI
+bif_foto,bifocal,Fotocromático,Esfera positiva y adición,125,,SI
+bif_foto_cil,bifocal,Fotocromático con cilindro,"Esfera, cilindro y adición",160,,SI
+mf_blanco,multifocal,Blanco,Cualquier graduación,150,El precio puede variar si el cliente ya es usuario y según el tipo de corredor que use.,SI
+mf_transitions,multifocal,Transitions,Cualquier graduación,280,El precio puede variar si el cliente ya es usuario y según el tipo de corredor que use.,SI

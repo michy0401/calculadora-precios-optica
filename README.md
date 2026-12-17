@@ -1,6 +1,8 @@
 # Calculadora de lentes
 
-Página web para que los vendedores de la óptica coticen: tipo de lente, tratamientos, precio del aro y descuento en % o en dólares. Los precios incluyen IVA y la calculadora no lo muestra.
+Página web para que los vendedores de la óptica coticen: lente, tratamientos que se suman por aparte, precio del aro y descuento en % o en dólares. Los precios incluyen IVA y la calculadora no lo muestra.
+
+Los lentes se agrupan por categoría (visión sencilla, bifocales, multifocales) y cada uno trae su precio final. Si un lente tiene una condición en el precio, aparece un botón **i** con la nota (funciona con toque, mouse y teclado), y la nota del lente elegido también se ve en el resumen.
 
 Todo corre gratis: página estática en Cloudflare Pages, login con Pages Functions y precios en una hoja de Google.
 
@@ -23,12 +25,14 @@ test/                   pruebas del login
 La fuente es la hoja **Lista de precios - Calculadora de lentes** (la pestaña Instrucciones explica cada columna).
 
 1. Edita los precios en la hoja.
-2. En las pestañas Parametros, Lentes y Tratamientos: Archivo, Descargar, Valores separados por comas (.csv).
-3. Copia los tres archivos a `data/csv/`, reemplazando los anteriores.
+2. En las pestañas Parametros, Categorias, Lentes y Tratamientos: Archivo, Descargar, Valores separados por comas (.csv).
+3. Copia los cuatro archivos a `data/csv/`, reemplazando los anteriores.
 4. Ejecuta `node scripts/build-precios.mjs`. Si hay un error en la hoja, el script dice en qué pestaña y renglón.
 5. Haz commit y push. Cloudflare publica solo.
 
-El descuento máximo sin autorización se cambia en la pestaña Parametros (`descuento_max_pct`). Cuando cargues los precios reales, pon `NO` en `precios_de_ejemplo` para quitar la etiqueta de ejemplo.
+El descuento máximo sin autorización se cambia en la pestaña Parametros (`descuento_max_pct`). Si alguna vez la hoja tiene precios de prueba, pon `SI` en `precios_de_ejemplo` y la página muestra la etiqueta Precios de ejemplo.
+
+Las notas son la columna `nota` de Lentes, Tratamientos y Categorias. Si está vacía, no aparece el botón.
 
 ## Publicar en Cloudflare Pages
 

@@ -2,17 +2,12 @@
 // Convierte los CSV descargados de la hoja de precios en public/data/precios.json.
 // Uso: node scripts/build-precios.mjs [carpeta_csv] [archivo_salida]
 // Por defecto lee data/csv y escribe public/data/precios.json.
-// Busca los archivos por el final del nombre: Parametros.csv, Lentes.csv, Tratamientos.csv
+// Busca los archivos por el final del nombre: Parametros.csv, Categorias.csv, Lentes.csv, Tratamientos.csv
 // (sirve también el nombre que pone Google Sheets al descargar, por ejemplo "Lista - Lentes.csv").
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-
-const carpeta = resolve(process.argv[2] || 'data/csv');
-const salida = resolve(process.argv[3] || 'public/data/precios.json');
-
-const errores = [];
-const avisos = [];
+import { pathToFileURL } from 'node:url';
 
 export function parseCSV(texto) {
   const filas = [];
@@ -49,108 +44,167 @@ export function parsePrecio(s) {
 const esSi = s => /^(si|sí|s|true|1|x)$/i.test(String(s ?? '').trim());
 const esId = s => /^[a-z0-9_]+$/.test(s);
 
-function leer(sufijo) {
-  const archivos = readdirSync(carpeta).filter(f => f.toLowerCase().endsWith(sufijo.toLowerCase() + '.csv'));
-  if (archivos.length === 0) { errores.push(`No encontré ningún archivo que termine en ${sufijo}.csv en ${carpeta}`); return []; }
-  if (archivos.length > 1) avisos.push(`Hay varios archivos para ${sufijo}; uso ${archivos[0]}`);
-  return parseCSV(readFileSync(join(carpeta, archivos[0]), 'utf8'));
-}
-
 function tabla(filas) {
-  if (!filas.length) return { cab: [], regs: [] };
+  if (!filas || !filas.length) return { cab: [], regs: [] };
   const cab = filas[0].map(c => c.trim());
   const regs = filas.slice(1).map((f, i) => ({ n: i + 2, v: cab.map((_, j) => (f[j] ?? '').trim()) }));
   return { cab, regs };
 }
 
-// Parámetros
-const params = {};
-{
-  const { cab, regs } = tabla(leer('Parametros'));
-  const iK = cab.indexOf('clave'), iV = cab.indexOf('valor');
-  if (iK < 0 || iV < 0) errores.push('Parametros: faltan las columnas clave y valor.');
-  else regs.forEach(r => { params[r.v[iK]] = r.v[iV]; });
-}
-const descuentoMax = Number(String(params.descuento_max_pct ?? '').replace(',', '.'));
-if (!Number.isFinite(descuentoMax) || descuentoMax < 0 || descuentoMax > 100) {
-  errores.push('Parametros: descuento_max_pct debe ser un número entre 0 y 100.');
-}
+// Recibe las cuatro pestañas ya leídas (arreglos de filas) y devuelve { datos, errores, avisos }.
+export function construir({ parametros, categorias, lentes, tratamientos }) {
+  const errores = [], avisos = [];
 
-// Lentes
-const lentes = [];
-{
-  const { cab, regs } = tabla(leer('Lentes'));
-  const idx = Object.fromEntries(['id', 'nombre', 'detalle', 'precio', 'activo'].map(k => [k, cab.indexOf(k)]));
-  ['id', 'nombre', 'precio'].forEach(k => { if (idx[k] < 0) errores.push(`Lentes: falta la columna ${k}.`); });
-  if (!errores.length) {
-    const vistos = new Set();
-    for (const r of regs) {
-      const id = r.v[idx.id];
-      if (!id) continue;
-      if (!esId(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
-      if (vistos.has(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
-      vistos.add(id);
-      if (idx.activo >= 0 && !esSi(r.v[idx.activo])) continue;
-      const precio = parsePrecio(r.v[idx.precio]);
-      if (precio === null || Number.isNaN(precio)) { errores.push(`Lentes, renglón ${r.n}: el precio de ${id} no es un número válido.`); continue; }
-      lentes.push({ id, nombre: r.v[idx.nombre] || id, detalle: idx.detalle >= 0 ? r.v[idx.detalle] : '', precio });
-    }
+  // Parámetros
+  const params = {};
+  {
+    const { cab, regs } = tabla(parametros);
+    const iK = cab.indexOf('clave'), iV = cab.indexOf('valor');
+    if (iK < 0 || iV < 0) errores.push('Parametros: faltan las columnas clave y valor.');
+    else regs.forEach(r => { params[r.v[iK]] = r.v[iV]; });
   }
-}
-if (!lentes.length && !errores.length) errores.push('Lentes: no hay ningún lente activo.');
+  const descuentoMax = Number(String(params.descuento_max_pct ?? '').replace(',', '.'));
+  if (!Number.isFinite(descuentoMax) || descuentoMax < 0 || descuentoMax > 100) {
+    errores.push('Parametros: descuento_max_pct debe ser un número entre 0 y 100.');
+  }
 
-// Tratamientos (matriz: una columna por lente)
-const tratamientos = [];
-{
-  const { cab, regs } = tabla(leer('Tratamientos'));
-  const iId = cab.indexOf('id'), iNom = cab.indexOf('nombre'), iAct = cab.indexOf('activo');
-  if (iId < 0 || iNom < 0) errores.push('Tratamientos: faltan las columnas id y nombre.');
-  else {
-    const fijas = new Set(['id', 'nombre', 'activo']);
-    const colsLente = cab.map((c, j) => ({ c, j })).filter(x => x.c && !fijas.has(x.c));
-    const idsLente = new Set(lentes.map(l => l.id));
-    colsLente.forEach(x => {
-      if (!idsLente.has(x.c)) avisos.push(`Tratamientos: la columna "${x.c}" no coincide con un lente activo y se ignora.`);
-    });
-    lentes.forEach(l => {
-      if (!colsLente.some(x => x.c === l.id)) errores.push(`Tratamientos: falta la columna del lente "${l.id}".`);
-    });
-    const vistos = new Set();
-    for (const r of regs) {
-      const id = r.v[iId];
-      if (!id) continue;
-      if (!esId(id)) { errores.push(`Tratamientos, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
-      if (vistos.has(id)) { errores.push(`Tratamientos, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
-      vistos.add(id);
-      if (iAct >= 0 && !esSi(r.v[iAct])) continue;
-      const precios = {};
-      for (const x of colsLente) {
-        if (!idsLente.has(x.c)) continue;
-        const p = parsePrecio(r.v[x.j]);
-        if (Number.isNaN(p)) errores.push(`Tratamientos, renglón ${r.n}, columna ${x.c}: "${r.v[x.j]}" no es un precio válido.`);
-        else if (p !== null) precios[x.c] = p;
+  // Categorías (el orden de los renglones es el orden en pantalla)
+  const cats = [];
+  {
+    const { cab, regs } = tabla(categorias);
+    const idx = Object.fromEntries(['id', 'nombre', 'nota'].map(k => [k, cab.indexOf(k)]));
+    ['id', 'nombre'].forEach(k => { if (idx[k] < 0) errores.push(`Categorias: falta la columna ${k}.`); });
+    if (idx.id >= 0 && idx.nombre >= 0) {
+      const vistos = new Set();
+      for (const r of regs) {
+        const id = r.v[idx.id];
+        if (!id) continue;
+        if (!esId(id)) { errores.push(`Categorias, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
+        if (vistos.has(id)) { errores.push(`Categorias, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
+        vistos.add(id);
+        const c = { id, nombre: r.v[idx.nombre] || id };
+        if (idx.nota >= 0 && r.v[idx.nota]) c.nota = r.v[idx.nota];
+        cats.push(c);
       }
-      if (!Object.keys(precios).length) avisos.push(`Tratamientos: ${id} no tiene precio en ningún lente, no aparecerá.`);
-      else tratamientos.push({ id, nombre: r.v[iNom] || id, precios });
     }
   }
+
+  // Lentes
+  const items = [];
+  const todosLosIds = new Set();
+  {
+    const { cab, regs } = tabla(lentes);
+    const idx = Object.fromEntries(['id', 'categoria', 'nombre', 'detalle', 'precio', 'nota', 'activo'].map(k => [k, cab.indexOf(k)]));
+    ['id', 'categoria', 'nombre', 'precio'].forEach(k => { if (idx[k] < 0) errores.push(`Lentes: falta la columna ${k}.`); });
+    if (['id', 'categoria', 'nombre', 'precio'].every(k => idx[k] >= 0)) {
+      const idsCat = new Set(cats.map(c => c.id));
+      for (const r of regs) {
+        const id = r.v[idx.id];
+        if (!id) continue;
+        if (!esId(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
+        if (todosLosIds.has(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
+        todosLosIds.add(id);
+        if (idx.activo >= 0 && !esSi(r.v[idx.activo])) continue;
+        const cat = r.v[idx.categoria];
+        if (!idsCat.has(cat)) { errores.push(`Lentes, renglón ${r.n}: la categoría "${cat}" no existe en la pestaña Categorias.`); continue; }
+        const precio = parsePrecio(r.v[idx.precio]);
+        if (precio === null || Number.isNaN(precio)) { errores.push(`Lentes, renglón ${r.n}: el precio de ${id} no es un número válido.`); continue; }
+        const l = { id, categoria: cat, nombre: r.v[idx.nombre] || id, detalle: idx.detalle >= 0 ? r.v[idx.detalle] : '', precio };
+        if (idx.nota >= 0 && r.v[idx.nota]) l.nota = r.v[idx.nota];
+        items.push(l);
+      }
+    }
+  }
+  if (!items.length && !errores.length) errores.push('Lentes: no hay ningún lente activo.');
+  const idsActivos = new Set(items.map(l => l.id));
+
+  // Solo se muestran las categorías que tienen lentes activos
+  const catsUsadas = cats.filter(c => {
+    const hay = items.some(l => l.categoria === c.id);
+    if (!hay) avisos.push(`Categorias: "${c.id}" no tiene lentes activos y no se muestra.`);
+    return hay;
+  });
+
+  // Tratamientos: precio fijo, con la lista de lentes a los que se suman
+  const trat = [];
+  {
+    const { cab, regs } = tabla(tratamientos);
+    const idx = Object.fromEntries(['id', 'nombre', 'precio', 'aplica_a', 'nota', 'activo'].map(k => [k, cab.indexOf(k)]));
+    ['id', 'nombre', 'precio', 'aplica_a'].forEach(k => { if (idx[k] < 0) errores.push(`Tratamientos: falta la columna ${k}.`); });
+    if (['id', 'nombre', 'precio', 'aplica_a'].every(k => idx[k] >= 0)) {
+      const vistos = new Set();
+      for (const r of regs) {
+        const id = r.v[idx.id];
+        if (!id) continue;
+        if (!esId(id)) { errores.push(`Tratamientos, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
+        if (vistos.has(id)) { errores.push(`Tratamientos, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
+        vistos.add(id);
+        if (idx.activo >= 0 && !esSi(r.v[idx.activo])) continue;
+        const precio = parsePrecio(r.v[idx.precio]);
+        if (precio === null || Number.isNaN(precio)) { errores.push(`Tratamientos, renglón ${r.n}: el precio de ${id} no es un número válido.`); continue; }
+        const lista = r.v[idx.aplica_a].split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+        if (!lista.length) { errores.push(`Tratamientos, renglón ${r.n}: aplica_a está vacío. Escribe los id de los lentes, o * para todos.`); continue; }
+        let aplicaA;
+        if (lista.includes('*')) aplicaA = '*';
+        else {
+          const desconocidos = lista.filter(x => !todosLosIds.has(x));
+          desconocidos.forEach(x => errores.push(`Tratamientos, renglón ${r.n}: aplica_a menciona "${x}", que no es un lente de la pestaña Lentes.`));
+          aplicaA = lista.filter(x => idsActivos.has(x));
+          if (!aplicaA.length && !desconocidos.length) { avisos.push(`Tratamientos: ${id} solo aplica a lentes inactivos y no se muestra.`); continue; }
+        }
+        const t = { id, nombre: r.v[idx.nombre] || id, precio, aplicaA };
+        if (idx.nota >= 0 && r.v[idx.nota]) t.nota = r.v[idx.nota];
+        trat.push(t);
+      }
+    }
+  }
+
+  const datos = {
+    ejemplo: esSi(params.precios_de_ejemplo),
+    negocio: params.negocio || '',
+    moneda: params.moneda || 'USD',
+    descuentoMaxPct: descuentoMax,
+    categorias: catsUsadas,
+    lentes: items,
+    tratamientos: trat,
+  };
+  return { datos, errores, avisos };
 }
 
-avisos.forEach(a => console.warn('Aviso:', a));
-if (errores.length) {
-  errores.forEach(e => console.error('Error:', e));
-  console.error(`\nNo se generó ${salida}.`);
-  process.exit(1);
+function leerCarpeta(carpeta) {
+  const faltan = [];
+  const leer = sufijo => {
+    const archivos = readdirSync(carpeta).filter(f => f.toLowerCase().endsWith(sufijo.toLowerCase() + '.csv'));
+    if (!archivos.length) { faltan.push(`No encontré ningún archivo que termine en ${sufijo}.csv en ${carpeta}`); return []; }
+    return parseCSV(readFileSync(join(carpeta, archivos[0]), 'utf8'));
+  };
+  const fuente = {
+    parametros: leer('Parametros'),
+    categorias: leer('Categorias'),
+    lentes: leer('Lentes'),
+    tratamientos: leer('Tratamientos'),
+  };
+  return { fuente, faltan };
 }
 
-const datos = {
-  ejemplo: esSi(params.precios_de_ejemplo),
-  negocio: params.negocio || '',
-  moneda: params.moneda || 'USD',
-  descuentoMaxPct: descuentoMax,
-  lentes,
-  tratamientos,
-};
-writeFileSync(salida, JSON.stringify(datos, null, 2) + '\n');
-console.log(`Listo: ${lentes.length} lentes, ${tratamientos.length} tratamientos, descuento máximo ${descuentoMax} %.`);
-console.log(`Archivo: ${salida}`);
+function main() {
+  const carpeta = resolve(process.argv[2] || 'data/csv');
+  const salida = resolve(process.argv[3] || 'public/data/precios.json');
+  const { fuente, faltan } = leerCarpeta(carpeta);
+  if (faltan.length) {
+    faltan.forEach(e => console.error('Error:', e));
+    process.exit(1);
+  }
+  const { datos, errores, avisos } = construir(fuente);
+  avisos.forEach(a => console.warn('Aviso:', a));
+  if (errores.length) {
+    errores.forEach(e => console.error('Error:', e));
+    console.error(`\nNo se generó ${salida}.`);
+    process.exit(1);
+  }
+  writeFileSync(salida, JSON.stringify(datos, null, 2) + '\n');
+  console.log(`Listo: ${datos.categorias.length} categorías, ${datos.lentes.length} lentes, ${datos.tratamientos.length} tratamientos, descuento máximo ${datos.descuentoMaxPct} %.`);
+  console.log(`Archivo: ${salida}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
