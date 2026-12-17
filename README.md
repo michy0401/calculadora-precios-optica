@@ -32,6 +32,8 @@ La fuente es la hoja **Lista de precios - Calculadora de lentes** (la pestaña I
 
 El descuento máximo sin autorización se cambia en la pestaña Parametros (`descuento_max_pct`). Si alguna vez la hoja tiene precios de prueba, pon `SI` en `precios_de_ejemplo` y la página muestra la etiqueta Precios de ejemplo.
 
+En Tratamientos, `aplica_a` acepta id de lentes, id de categorías (por ejemplo `bifocal` incluye todos los bifocales, también los que agregues después) o `*` para todos.
+
 Las notas son la columna `nota` de Lentes, Tratamientos y Categorias. Si está vacía, no aparece el botón.
 
 ## Publicar en Cloudflare Pages

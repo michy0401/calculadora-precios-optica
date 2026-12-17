@@ -103,6 +103,7 @@ export function construir({ parametros, categorias, lentes, tratamientos }) {
         if (!id) continue;
         if (!esId(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" solo puede tener minúsculas sin tildes, números y guion bajo.`); continue; }
         if (todosLosIds.has(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" está repetido.`); continue; }
+        if (idsCat.has(id)) { errores.push(`Lentes, renglón ${r.n}: el id "${id}" ya lo usa una categoría. Usa otro.`); continue; }
         todosLosIds.add(id);
         if (idx.activo >= 0 && !esSi(r.v[idx.activo])) continue;
         const cat = r.v[idx.categoria];
@@ -147,9 +148,17 @@ export function construir({ parametros, categorias, lentes, tratamientos }) {
         let aplicaA;
         if (lista.includes('*')) aplicaA = '*';
         else {
-          const desconocidos = lista.filter(x => !todosLosIds.has(x));
-          desconocidos.forEach(x => errores.push(`Tratamientos, renglón ${r.n}: aplica_a menciona "${x}", que no es un lente de la pestaña Lentes.`));
-          aplicaA = lista.filter(x => idsActivos.has(x));
+          // Cada elemento puede ser el id de un lente o el id de una categoría (todos sus lentes).
+          const idsCategoria = new Set(cats.map(c => c.id));
+          const conjunto = new Set();
+          const desconocidos = [];
+          for (const x of lista) {
+            if (idsCategoria.has(x)) items.filter(l => l.categoria === x).forEach(l => conjunto.add(l.id));
+            else if (todosLosIds.has(x)) { if (idsActivos.has(x)) conjunto.add(x); }
+            else desconocidos.push(x);
+          }
+          desconocidos.forEach(x => errores.push(`Tratamientos, renglón ${r.n}: aplica_a menciona "${x}", que no es un lente ni una categoría.`));
+          aplicaA = items.filter(l => conjunto.has(l.id)).map(l => l.id);
           if (!aplicaA.length && !desconocidos.length) { avisos.push(`Tratamientos: ${id} solo aplica a lentes inactivos y no se muestra.`); continue; }
         }
         const t = { id, nombre: r.v[idx.nombre] || id, precio, aplicaA };

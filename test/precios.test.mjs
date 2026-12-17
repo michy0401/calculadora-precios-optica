@@ -27,11 +27,27 @@ test('precios y notas de la lista del equipo', () => {
   assert.equal(por.vs_blanco.nota, undefined);
 });
 
-test('el antirreflejo solo aplica a Thin & Lite', () => {
+test('el antirreflejo aplica a Thin & Lite, bifocales y multifocales', () => {
   const { datos } = construir(real());
   const ar = datos.tratamientos.find(t => t.id === 'antirreflejo');
   assert.equal(ar.precio, 80);
-  assert.deepEqual(ar.aplicaA, ['vs_thin_lite']);
+  assert.deepEqual(ar.aplicaA, ['vs_thin_lite', 'bif_blanco_sin_cil', 'bif_blanco_cil', 'bif_foto', 'bif_foto_cil', 'mf_blanco', 'mf_transitions']);
+  assert.ok(!ar.aplicaA.includes('vs_blanco'));
+});
+
+test('aplica_a acepta categorías y salta lentes inactivos', () => {
+  const f = real();
+  f.lentes = f.lentes.map(r => (r[0] === 'bif_foto' ? [...r.slice(0, 6), 'NO'] : r));
+  f.tratamientos = [['id', 'nombre', 'precio', 'aplica_a', 'nota', 'activo'], ['x', 'X', '5', 'bifocal', '', 'SI']];
+  const { datos, errores } = construir(f);
+  assert.deepEqual(errores, []);
+  assert.deepEqual(datos.tratamientos[0].aplicaA, ['bif_blanco_sin_cil', 'bif_blanco_cil', 'bif_foto_cil']);
+});
+
+test('un id de lente igual al de una categoría es error', () => {
+  const f = real();
+  f.lentes = [...f.lentes, ['bifocal', 'bifocal', 'Repetido', '', '10', '', 'SI']];
+  assert.ok(construir(f).errores.some(e => /ya lo usa una categoría/.test(e)));
 });
 
 test('una categoría inexistente es error', () => {

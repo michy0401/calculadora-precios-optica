@@ -3,7 +3,7 @@ vs_blanco,vision_sencilla,Blanco,Hasta ±2 D,40,,SI
 vs_blanco_ar,vision_sencilla,Blanco con antirreflejo,Hasta ±2 D,80,,SI
 vs_foto_ar,vision_sencilla,Fotocromático con antirreflejo,Hasta ±2 D,125,,SI
 vs_antiblue,vision_sencilla,Antiblue,Hasta ±2 D,90,,SI
-vs_thin_lite,vision_sencilla,Thin & Lite blanco,Desde ±3 D,125,"Solo a este lente se le suma el antirreflejo por aparte, desde el paso Tratamientos.",SI
+vs_thin_lite,vision_sencilla,Thin & Lite blanco,Desde ±3 D,125,Es el único lente de visión sencilla al que se le suma el antirreflejo por aparte.,SI
 vs_foto_antiblue,vision_sencilla,Fotocromático con antiblue,Hasta ±2 D,150,,SI
 bif_blanco_sin_cil,bifocal,Blanco sin cilindro,"Esfera y adición positivos, sin cilindro",75,Se puede dar un descuento de $20.,SI
 bif_blanco_cil,bifocal,Blanco con cilindro,"Esfera, cilindro y adición",75,,SI

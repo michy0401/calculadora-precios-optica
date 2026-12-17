@@ -53,7 +53,7 @@
       "nombre": "Thin & Lite blanco",
       "detalle": "Desde ±3 D",
       "precio": 125,
-      "nota": "Solo a este lente se le suma el antirreflejo por aparte, desde el paso Tratamientos."
+      "nota": "Es el único lente de visión sencilla al que se le suma el antirreflejo por aparte."
     },
     {
       "id": "vs_foto_antiblue",
@@ -114,9 +114,15 @@
       "nombre": "Antirreflejo (AR)",
       "precio": 80,
       "aplicaA": [
-        "vs_thin_lite"
+        "vs_thin_lite",
+        "bif_blanco_sin_cil",
+        "bif_blanco_cil",
+        "bif_foto",
+        "bif_foto_cil",
+        "mf_blanco",
+        "mf_transitions"
       ],
-      "nota": "Solo se suma por aparte al lente Thin & Lite."
+      "nota": "Se suma por aparte a Thin & Lite y a todos los bifocales y multifocales."
     }
   ]
 }

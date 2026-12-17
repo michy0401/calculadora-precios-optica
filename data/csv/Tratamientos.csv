@@ -1,2 +1,2 @@
 id,nombre,precio,aplica_a,nota,activo
-antirreflejo,Antirreflejo (AR),80,vs_thin_lite,Solo se suma por aparte al lente Thin & Lite.,SI
+antirreflejo,Antirreflejo (AR),80,"vs_thin_lite, bifocal, multifocal",Se suma por aparte a Thin & Lite y a todos los bifocales y multifocales.,SI
