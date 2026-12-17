@@ -4,7 +4,7 @@ Página web para que los vendedores de la óptica coticen: lente, tratamientos q
 
 Los lentes se agrupan por categoría (visión sencilla, bifocales, multifocales) y cada uno trae su precio final. Si un lente tiene una condición en el precio, aparece un botón **i** con la nota (funciona con toque, mouse y teclado), y la nota del lente elegido también se ve en el resumen.
 
-Todo corre gratis: página estática en Cloudflare Pages, login con Pages Functions y precios en una hoja de Google.
+Todo corre gratis: un Worker de Cloudflare sirve la página y hace el login, y los precios vienen de una hoja de Google.
 
 ## Estructura
 
@@ -12,12 +12,11 @@ Todo corre gratis: página estática en Cloudflare Pages, login con Pages Functi
 public/                 lo que se publica
   index.html            la calculadora
   data/precios.json     precios (se genera, no se edita a mano)
-functions/
-  _middleware.js        login de todo el sitio
-  api/yo.js             devuelve el usuario con sesión
+src/worker.js           login de todo el sitio y entrega de los archivos de public/
+wrangler.jsonc          configuración del Worker
 data/csv/               CSV descargados de la hoja de precios
 scripts/build-precios.mjs   convierte los CSV en public/data/precios.json
-test/                   pruebas del login
+test/                   pruebas del login y del script de precios
 ```
 
 ## Cambiar precios
@@ -36,27 +35,25 @@ En Tratamientos, `aplica_a` acepta id de lentes, id de categorías (por ejemplo 
 
 Las notas son la columna `nota` de Lentes, Tratamientos y Categorias. Si está vacía, no aparece el botón.
 
-## Publicar en Cloudflare Pages
+## Publicar en Cloudflare
 
 Usa un repositorio **privado**: `public/data/precios.json` y el historial de Git contienen los precios.
 
-1. En Cloudflare: Workers & Pages, Create, Pages, Connect to Git, y elige este repo.
-2. Framework preset: None. Build command: vacío. Build output directory: `public`.
-3. En Settings, Variables and Secrets, crea el secreto `USUARIOS` con este formato (un usuario y una clave por vendedor):
+El proyecto es un Worker con archivos estáticos (`wrangler.jsonc`). En Cloudflare: Workers & Pages, Create, Import a repository, y elige este repo con el nombre `calculadora-precios-optica`. Cada push a `main` lo vuelve a publicar.
+
+Después crea el secreto con los usuarios, en Settings, Variables and Secrets, tipo **Secret**, nombre `USUARIOS` (un usuario y una clave por vendedor):
 
 ```json
 {"maria":"clave-larga-de-maria","juan":"clave-larga-de-juan"}
 ```
 
-4. Vuelve a desplegar para que tome la variable.
-
-Si `USUARIOS` falta o está mal escrita, el sitio responde 503 y queda cerrado. No se abre por error.
+Guarda y despliega. Si el secreto falta o está mal escrito, el sitio responde 503 y queda cerrado. No se abre por error.
 
 ## Login
 
-Los vendedores ven la ventana de usuario y contraseña del navegador (autenticación básica). El servidor revisa las credenciales antes de entregar cualquier archivo, incluidos los precios. Sin credenciales válidas no se descarga nada.
+Los vendedores ven la ventana de usuario y contraseña del navegador (autenticación básica). El Worker revisa las credenciales antes de entregar cualquier archivo, incluidos los precios. Sin credenciales válidas no se descarga nada.
 
-- Alta, baja o cambio de clave: edita `USUARIOS` en Cloudflare y vuelve a desplegar.
+- Alta, baja o cambio de clave: edita el secreto `USUARIOS` en Cloudflare y vuelve a desplegar.
 - El nombre del vendedor aparece arriba de la calculadora y como "Atendió: ..." en la cotización copiada.
 - Para cerrar sesión hay que cerrar el navegador, o abrirlo en una ventana privada en equipos compartidos.
 - Usa claves largas, distintas por persona. Si un vendedor se va, quita su usuario.
@@ -66,8 +63,8 @@ Los vendedores ven la ventana de usuario y contraseña del navegador (autenticac
 
 ```
 cp .dev.vars.example .dev.vars    # y cambia las claves
-npm run dev                       # abre http://localhost:8788
-npm test                          # pruebas del login
+npm run dev                       # abre http://localhost:8787
+npm test                          # pruebas
 ```
 
 `.dev.vars` está en `.gitignore`.

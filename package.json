@@ -6,6 +6,6 @@
   "scripts": {
     "precios": "node scripts/build-precios.mjs",
     "test": "node --test",
-    "dev": "npx wrangler pages dev public"
+    "dev": "npx wrangler dev"
   }
 }

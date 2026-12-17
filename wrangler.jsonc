@@ -1,0 +1,12 @@
+{
+  "name": "calculadora-precios-optica",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
